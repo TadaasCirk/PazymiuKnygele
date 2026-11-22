@@ -16,12 +16,17 @@ add_executable(PazymiuKnygele
     src/Failai.cpp
     src/Ivestis.cpp
     src/Analize.cpp
+    src/Atmintis.cpp
 )
 
 if(MSVC)
     target_compile_options(PazymiuKnygele PRIVATE /W4)
 else()
     target_compile_options(PazymiuKnygele PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+
+if(WIN32)
+    target_link_libraries(PazymiuKnygele PRIVATE psapi)
 endif()
 
 target_include_directories(PazymiuKnygele PRIVATE ${CMAKE_SOURCE_DIR}/include)
