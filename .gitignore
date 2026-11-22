@@ -361,3 +361,26 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+# ---- PazymiuKnygele: tik source failai repozitorijoje ----
+# IDE projektu failai (projektas kuriamas per CMake)
+*.slnx
+*.sln
+*.vcxproj
+*.vcxproj.filters
+.vscode/
+.idea/
+
+# CMake build katalogai
+build/
+cmake-build-*/
+CMakeUserPresets.json
+
+# Kompiliavimo rezultatai
+*.exe
+*.o
+*.obj
+
+# Sugeneruoti duomenu / rezultatu failai (kursiokai.txt lieka repozitorijoje)
+studentai*.txt
+vargsiukai*.txt
+kietiakai*.txt
