@@ -57,12 +57,27 @@ void strategija2(Konteineris& studentai, Konteineris& vargsiukai, Konteineris& k
     kietiakai.swap(studentai);
 }
 
+using Vektorius = std::vector<Studentas>;
+
+template <void (*Skirstyti)(Vektorius&, Vektorius&, Metodas)>
+void strategija3(Vektorius& studentai, Vektorius& vargsiukai, Vektorius& kietiakai) {
+    Skirstyti(studentai, vargsiukai, Metodas::Vidurkis);
+    kietiakai.swap(studentai);
+}
+
 // Strategijos, taikomos konkreciam konteinerio tipui
 template <class Konteineris>
 std::vector<Strategija<Konteineris>> strategijos() {
     constexpr bool sarasas = std::is_same_v<Konteineris, std::list<Studentas>>;
-    return {{1, "1", strategija1<Konteineris>, 0},
-            {2, "2", strategija2<Konteineris>, sarasas ? 0 : KVADRATINES_RIBA}};
+    std::vector<Strategija<Konteineris>> s = {
+        {1, "1", strategija1<Konteineris>, 0},
+        {2, "2", strategija2<Konteineris>, sarasas ? 0 : KVADRATINES_RIBA}};
+    if constexpr (std::is_same_v<Konteineris, Vektorius>) {
+        s.push_back({3, "3a", strategija3<skirstytiPartition>, 0});
+        s.push_back({3, "3b", strategija3<skirstytiStablePartition>, 0});
+        s.push_back({3, "3c", strategija3<skirstytiRemoveIf>, 0});
+    }
+    return s;
 }
 
 // Vieno konteinerio ir strategijos testas (vidurkis per kartus)
@@ -158,9 +173,12 @@ void spartosAnalize() {
     std::cout << "Skirstymo strategija:\n"
                  "  1 - du nauji konteineriai (bendras konteineris nekeiciamas)\n"
                  "  2 - vienas naujas konteineris, vargsiukai trinami is bendro\n"
-                 "  3 - visos strategijos\n";
-    int strategija = ivestiSkaiciu("Pasirinkimas: ", 1, 3);
-    if (strategija == 3) strategija = 0;  // 0 - visos
+                 "  3 - kaip 2, bet su algoritmais (tik std::vector):\n"
+                 "      3a - std::partition, 3b - std::stable_partition,\n"
+                 "      3c - std::remove_copy_if + std::remove_if\n"
+                 "  4 - visos strategijos\n";
+    int strategija = ivestiSkaiciu("Pasirinkimas: ", 1, 4);
+    if (strategija == 4) strategija = 0;  // 0 - visos
     bool generuoti = klaustiTaipNe(
         "Generuoti failus is naujo (neegzistuojantys bus sukurti bet kuriuo atveju)?");
     int kartai = ivestiSkaiciu("Kiek kartu kartoti kiekviena testa (rezultatas - vidurkis)? ", 1, 10);

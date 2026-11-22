@@ -1,6 +1,10 @@
 #ifndef SKIRSTYMAS_H
 #define SKIRSTYMAS_H
 
+#include <algorithm>
+#include <iterator>
+#include <vector>
+
 #include "Studentas.h"
 
 // Riba, nuo kurios studentas laikomas "kietiaku"
@@ -40,6 +44,43 @@ void skirstytiTrinant(Konteineris& studentai, Konteineris& vargsiukai,
             ++it;
         }
     }
+}
+
+// 3 strategija (tik std::vector): 2 strategijos rezultatas pasiekiamas standartiniais
+// algoritmais, kurie studentus perstumia vienu perejimu - O(n) vietoj O(n^2).
+
+// 3a: std::partition - kietiakai perkeliami i pradzia, vargsiukai i gala; galas
+//     nukopijuojamas i "vargsiukai" ir vienu erase() pasalinamas. Tvarka nesaugoma.
+inline void skirstytiPartition(std::vector<Studentas>& studentai,
+                               std::vector<Studentas>& vargsiukai,
+                               Metodas metodas = Metodas::Vidurkis) {
+    auto riba = std::partition(studentai.begin(), studentai.end(),
+                               [metodas](const Studentas& s) { return !yraVargsiukas(s, metodas); });
+    vargsiukai.assign(riba, studentai.end());
+    studentai.erase(riba, studentai.end());
+}
+
+// 3b: std::stable_partition - kaip 3a, bet islaikoma pradine studentu tvarka.
+inline void skirstytiStablePartition(std::vector<Studentas>& studentai,
+                                     std::vector<Studentas>& vargsiukai,
+                                     Metodas metodas = Metodas::Vidurkis) {
+    auto riba = std::stable_partition(
+        studentai.begin(), studentai.end(),
+        [metodas](const Studentas& s) { return !yraVargsiukas(s, metodas); });
+    vargsiukai.assign(riba, studentai.end());
+    studentai.erase(riba, studentai.end());
+}
+
+// 3c: std::remove_copy_if + std::remove_if - vargsiukai nukopijuojami i nauja
+//     konteineri, tada pasalinami is bendro ("erase-remove" idioma). Tvarka islaikoma.
+inline void skirstytiRemoveIf(std::vector<Studentas>& studentai,
+                              std::vector<Studentas>& vargsiukai,
+                              Metodas metodas = Metodas::Vidurkis) {
+    std::remove_copy_if(studentai.begin(), studentai.end(), std::back_inserter(vargsiukai),
+                        [metodas](const Studentas& s) { return !yraVargsiukas(s, metodas); });
+    studentai.erase(std::remove_if(studentai.begin(), studentai.end(),
+                                   [metodas](const Studentas& s) { return yraVargsiukas(s, metodas); }),
+                    studentai.end());
 }
 
 #endif
