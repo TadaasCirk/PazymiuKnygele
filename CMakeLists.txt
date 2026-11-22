@@ -11,6 +11,10 @@ endif()
 
 add_executable(PazymiuKnygele
     src/main.cpp
+    src/Studentas.cpp
+    src/Generatorius.cpp
+    src/Failai.cpp
+    src/Ivestis.cpp
 )
 
 if(MSVC)
@@ -18,3 +22,8 @@ if(MSVC)
 else()
     target_compile_options(PazymiuKnygele PRIVATE -Wall -Wextra -Wpedantic)
 endif()
+
+target_include_directories(PazymiuKnygele PRIVATE ${CMAKE_SOURCE_DIR}/include)
+
+# Pavyzdinis duomenu failas nukopijuojamas i build kataloga
+configure_file(${CMAKE_SOURCE_DIR}/kursiokai.txt ${CMAKE_BINARY_DIR}/kursiokai.txt COPYONLY)
