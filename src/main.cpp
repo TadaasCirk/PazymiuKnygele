@@ -4,10 +4,12 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdlib>
 #include <iomanip>
 #include <iostream>
 #include <limits>
 #include <numeric>
+#include <random>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -110,37 +112,96 @@ public:
     }
 };
 
+// ---------------- Atsitiktinis generavimas ----------------
+
+std::mt19937& generatorius() {
+    static std::mt19937 gen(std::random_device{}());
+    return gen;
+}
+
+int atsitiktinisPazymys() {
+    static std::uniform_int_distribution<int> dist(1, 10);
+    return dist(generatorius());
+}
+
+std::vector<int> atsitiktiniaiPazymiai(std::size_t n) {
+    std::vector<int> nd(n);
+    for (auto& p : nd) p = atsitiktinisPazymys();
+    return nd;
+}
+
+Studentas atsitiktinisStudentas(std::size_t ndKiekis) {
+    static const std::vector<std::string> vardai = {
+        "Jonas", "Petras", "Tomas", "Lukas", "Mantas", "Ieva", "Greta", "Ruta", "Egle", "Asta"};
+    static const std::vector<std::string> pavardes = {
+        "Kazlauskas", "Jankauskas", "Petrauskas", "Stankevicius", "Vasiliauskas",
+        "Zukauskas", "Butkus", "Paulauskas", "Urbonas", "Kavaliauskas"};
+    std::uniform_int_distribution<std::size_t> v(0, vardai.size() - 1), p(0, pavardes.size() - 1);
+    return Studentas(vardai[v(generatorius())], pavardes[p(generatorius())],
+                     atsitiktiniaiPazymiai(ndKiekis), atsitiktinisPazymys());
+}
+
+// ---------------- Pagalbines ivedimo funkcijos ----------------
+
+int ivestiSkaiciu(const std::string& klausimas, int min, int max) {
+    int x;
+    while (true) {
+        std::cout << klausimas;
+        if (std::cin >> x && x >= min && x <= max) return x;
+        if (std::cin.eof()) std::exit(1);
+        std::cout << "Iveskite skaiciu nuo " << min << " iki " << max << ".\n";
+        std::cin.clear();
+        std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+    }
+}
+
+bool klaustiTaipNe(const std::string& klausimas) {
+    char c;
+    std::cout << klausimas << " (t/n): ";
+    if (!(std::cin >> c)) return false;
+    return c == 't' || c == 'T';
+}
+
 int main() {
     std::vector<Studentas> studentai;
 
-    char dar = 't';
-    while (dar == 't' || dar == 'T') {
-        std::cout << "Iveskite viena eilute: Vardas Pavarde ND1 ND2 ... Egzaminas\n"
-                     "(namu darbu galima ivesti kiek norite, paskutinis skaicius - egzaminas;\n"
-                     " ivedima baikite paspausdami Enter)\n> ";
-        Studentas s;
-        if (std::cin >> s) {
-            studentai.push_back(s);
-        } else if (std::cin.eof()) {
-            break;
-        } else {
-            std::cout << "Klaidingi duomenys (pazymiai turi buti 1-10), bandykite dar karta.\n";
-            std::cin.clear();
-            continue;
-        }
-        std::cout << "Ar ivesti dar viena studenta? (t/n): ";
-        std::cin >> dar;
+    std::cout << "Duomenu ivedimo budas:\n"
+                 "  1 - viskas ivedama ranka\n"
+                 "  2 - ivedamas vardas ir pavarde, pazymiai generuojami atsitiktinai\n"
+                 "  3 - generuojama viskas (vardai, pavardes ir pazymiai)\n";
+    int budas = ivestiSkaiciu("Pasirinkimas: ", 1, 3);
+
+    if (budas == 1) {
+        do {
+            std::cout << "Iveskite viena eilute: Vardas Pavarde ND1 ND2 ... Egzaminas\n"
+                         "(namu darbu galima ivesti kiek norite, paskutinis skaicius - egzaminas;\n"
+                         " ivedima baikite paspausdami Enter)\n> ";
+            Studentas s;
+            if (std::cin >> s) {
+                studentai.push_back(s);
+            } else if (std::cin.eof()) {
+                break;
+            } else {
+                std::cout << "Klaidingi duomenys (pazymiai turi buti 1-10), bandykite dar karta.\n";
+                std::cin.clear();
+                continue;
+            }
+        } while (klaustiTaipNe("Ar ivesti dar viena studenta?"));
+    } else if (budas == 2) {
+        do {
+            std::string vardas, pavarde;
+            std::cout << "Iveskite varda ir pavarde: ";
+            if (!(std::cin >> vardas >> pavarde)) break;
+            int n = ivestiSkaiciu("Kiek namu darbu sugeneruoti? ", 0, 100);
+            studentai.emplace_back(vardas, pavarde, atsitiktiniaiPazymiai(n), atsitiktinisPazymys());
+        } while (klaustiTaipNe("Ar ivesti dar viena studenta?"));
+    } else {
+        int kiek = ivestiSkaiciu("Kiek studentu sugeneruoti? ", 1, 1000);
+        int n = ivestiSkaiciu("Kiek namu darbu kiekvienam? ", 0, 100);
+        for (int i = 0; i < kiek; ++i) studentai.push_back(atsitiktinisStudentas(n));
     }
 
-    int pasirinkimas = 0;
-    while (pasirinkimas != 1 && pasirinkimas != 2) {
-        std::cout << "Galutinis balas pagal: 1 - vidurki, 2 - mediana: ";
-        if (!(std::cin >> pasirinkimas)) {
-            if (std::cin.eof()) return 1;
-            std::cin.clear();
-            std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
-        }
-    }
+    int pasirinkimas = ivestiSkaiciu("Galutinis balas pagal: 1 - vidurki, 2 - mediana: ", 1, 2);
     Studentas::rodomas = (pasirinkimas == 1) ? Metodas::Vidurkis : Metodas::Mediana;
 
     std::cout << '\n' << std::left << std::setw(15) << "Pavarde"
