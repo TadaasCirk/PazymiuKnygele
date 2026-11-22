@@ -3,6 +3,7 @@
 
 #include <iosfwd>
 #include <string>
+#include <string_view>
 #include <vector>
 
 // Galutinio balo skaiciavimo budas
@@ -28,8 +29,7 @@ public:
 
     // Konstruktoriai
     Studentas();
-    Studentas(const std::string& vardas, const std::string& pavarde,
-              const std::vector<int>& nd, int egz);
+    Studentas(std::string vardas, std::string pavarde, std::vector<int> nd, int egz);
 
     // Triju taisykle
     Studentas(const Studentas& kitas);
@@ -53,6 +53,11 @@ public:
     // Isvedimas: Pavarde Vardas Galutinis (Vid.) / (Med.) - pagal Studentas::rodymas
     friend std::ostream& operator<<(std::ostream& os, const Studentas& s);
 };
+
+// Isskaido eilute "Vardas Pavarde ND1 ... NDk Egzaminas" i dalis.
+// Esant klaidingiems duomenims meta std::invalid_argument.
+void skaidytiEilute(std::string_view eilute, std::string& vardas, std::string& pavarde,
+                    std::vector<int>& nd, int& egz);
 
 // Pagalbines funkcijos
 double vidurkis(const std::vector<int>& v);

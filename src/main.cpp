@@ -1,4 +1,4 @@
-// Pazymiu knygele - v0.1
+// Pazymiu knygele - v0.2
 // Studentu duomenu ivedimas / generavimas / nuskaitymas is failo ir galutinio balo
 // skaiciavimas:  galutinis = 0.4 * vidurkis (arba mediana) + 0.6 * egzaminas
 
@@ -8,6 +8,7 @@
 #include <stdexcept>
 #include <vector>
 
+#include "Analize.h"
 #include "Failai.h"
 #include "Ivestis.h"
 #include "Studentas.h"
@@ -20,8 +21,14 @@ int main() {
                      "  1 - viskas ivedama ranka\n"
                      "  2 - ivedamas vardas ir pavarde, pazymiai generuojami atsitiktinai\n"
                      "  3 - generuojama viskas (vardai, pavardes ir pazymiai)\n"
-                     "  4 - duomenys nuskaitomi is failo\n";
-        int budas = ivestiSkaiciu("Pasirinkimas: ", 1, 4);
+                     "  4 - duomenys nuskaitomi is failo\n"
+                     "  5 - failu generavimas ir spartos analize\n";
+        int budas = ivestiSkaiciu("Pasirinkimas: ", 1, 5);
+
+        if (budas == 5) {
+            spartosAnalize();
+            return 0;
+        }
 
         switch (budas) {
             case 1: ivestiRanka(studentai); break;

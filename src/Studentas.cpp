@@ -1,19 +1,20 @@
 #include "Studentas.h"
 
 #include <algorithm>
+#include <charconv>
 #include <iomanip>
 #include <iostream>
 #include <numeric>
-#include <sstream>
+#include <system_error>
+#include <utility>
 #include <stdexcept>
 
 // ---------------- Konstruktoriai ir triju taisykle ----------------
 
 Studentas::Studentas() : egz_(0), galVid_(0.0), galMed_(0.0) {}
 
-Studentas::Studentas(const std::string& vardas, const std::string& pavarde,
-                     const std::vector<int>& nd, int egz)
-    : vardas_(vardas), pavarde_(pavarde), nd_(nd), egz_(egz),
+Studentas::Studentas(std::string vardas, std::string pavarde, std::vector<int> nd, int egz)
+    : vardas_(std::move(vardas)), pavarde_(std::move(pavarde)), nd_(std::move(nd)), egz_(egz),
       galVid_(skaiciuotiGalutini(Metodas::Vidurkis)),
       galMed_(skaiciuotiGalutini(Metodas::Mediana)) {}
 
@@ -61,39 +62,55 @@ double Studentas::galutinis(Metodas metodas) const {
 // ---------------- Ivedimas / isvedimas ----------------
 
 namespace {
-int nuskaitytiPazymi(const std::string& zodis) {
-    std::size_t pab = 0;
+int nuskaitytiPazymi(std::string_view zodis) {
     int p = 0;
-    try {
-        p = std::stoi(zodis, &pab);
-    } catch (const std::exception&) {
-        throw std::invalid_argument("netinkamas pazymys '" + zodis + "'");
-    }
-    if (pab != zodis.size())
-        throw std::invalid_argument("netinkamas pazymys '" + zodis + "'");
+    const char* pab = zodis.data() + zodis.size();
+    auto [ptr, ec] = std::from_chars(zodis.data(), pab, p);
+    if (ec != std::errc() || ptr != pab)
+        throw std::invalid_argument("netinkamas pazymys '" + std::string(zodis) + "'");
     if (p < 1 || p > 10)
-        throw std::invalid_argument("pazymys " + zodis + " nepatenka i intervala 1-10");
+        throw std::invalid_argument("pazymys " + std::string(zodis) +
+                                    " nepatenka i intervala 1-10");
     return p;
 }
+
+bool tarpas(char c) { return c == ' ' || c == '\t' || c == '\r' || c == '\n'; }
 }  // namespace
+
+void skaidytiEilute(std::string_view eilute, std::string& vardas, std::string& pavarde,
+                    std::vector<int>& nd, int& egz) {
+    std::size_t i = 0;
+    auto kitasZodis = [&]() -> std::string_view {
+        while (i < eilute.size() && tarpas(eilute[i])) ++i;
+        std::size_t pradzia = i;
+        while (i < eilute.size() && !tarpas(eilute[i])) ++i;
+        return eilute.substr(pradzia, i - pradzia);
+    };
+
+    std::string_view v = kitasZodis();
+    std::string_view p = kitasZodis();
+    if (v.empty() || p.empty()) throw std::invalid_argument("truksta vardo arba pavardes");
+    vardas.assign(v);
+    pavarde.assign(p);
+
+    nd.clear();
+    for (std::string_view z = kitasZodis(); !z.empty(); z = kitasZodis())
+        nd.push_back(nuskaitytiPazymi(z));
+    if (nd.empty()) throw std::invalid_argument("nenurodytas egzamino rezultatas");
+
+    egz = nd.back();
+    nd.pop_back();
+}
 
 std::istream& operator>>(std::istream& is, Studentas& s) {
     std::string eilute;
     if (!std::getline(is >> std::ws, eilute)) return is;
 
-    std::istringstream iss(eilute);
-    std::string vardas, pavarde, zodis;
-    if (!(iss >> vardas >> pavarde))
-        throw std::invalid_argument("truksta vardo arba pavardes");
-
-    std::vector<int> pazymiai;
-    while (iss >> zodis) pazymiai.push_back(nuskaitytiPazymi(zodis));
-    if (pazymiai.empty())
-        throw std::invalid_argument("nenurodytas egzamino rezultatas");
-
-    int egz = pazymiai.back();
-    pazymiai.pop_back();
-    s = Studentas(vardas, pavarde, pazymiai, egz);
+    std::string vardas, pavarde;
+    std::vector<int> nd;
+    int egz = 0;
+    skaidytiEilute(eilute, vardas, pavarde, nd, egz);
+    s = Studentas(std::move(vardas), std::move(pavarde), std::move(nd), egz);
     return is;
 }
 

@@ -15,6 +15,8 @@ add_executable(PazymiuKnygele
     src/Generatorius.cpp
     src/Failai.cpp
     src/Ivestis.cpp
+    src/Skirstymas.cpp
+    src/Analize.cpp
 )
 
 if(MSVC)
