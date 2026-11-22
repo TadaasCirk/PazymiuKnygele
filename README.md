@@ -49,11 +49,16 @@ Jasikevicius    Sarunas                       8.24              8.40
 ...
 ```
 
-5 režime pasirenkamas didžiausias testuojamas failas (1 000 – 10 000 000 įrašų),
-konteineris (`std::vector`, `std::list`, `std::deque` arba visi), ar failus generuoti iš
-naujo, ir kiek kartų kartoti testą. Programa einamajame kataloge sukuria failus
-`studentaiN.txt`, `vargsiukaiN.txt` ir `kietiakaiN.txt` ir pateikia kiekvieno žingsnio
-trukmę. Dėmesio: visi failai kartu užima ~1,7 GB, 10 mln. įrašų testui reikia ~4 GB RAM.
+5 režime pasirenkama:
+- didžiausias testuojamas failas (1 000 – 10 000 000 įrašų);
+- konteineris: `std::vector`, `std::list`, `std::deque` arba visi;
+- skirstymo strategija: 1, 2, 3 (tik `std::vector`) arba visos (žr. [v1.0](#v10));
+- ar failus generuoti iš naujo ir kiek kartų kartoti testą.
+
+Programa einamajame kataloge sukuria failus `studentaiN.txt`, `vargsiukaiN.txt` ir
+`kietiakaiN.txt` ir pateikia kiekvieno žingsnio trukmę bei atminties sąnaudas.
+Dėmesio: visi failai kartu užima ~1,7 GB, 10 mln. įrašų testui su 1 strategija reikia
+~4 GB laisvos RAM.
 
 ### Duomenų failo formatas
 
@@ -74,8 +79,9 @@ include/
   Studentas.h     klasė Studentas (trijų taisyklė, >> ir <<, galutinio balo skaičiavimas)
   Generatorius.h  atsitiktiniai pažymiai, testinių failų generavimas
   Failai.h        skaitymas iš failo ir rašymas į failą (šablonai bet kuriam konteineriui)
-  Skirstymas.h    studentų skirstymas į "vargšiukus" ir "kietiakus" (šablonas)
+  Skirstymas.h    studentų skirstymo į "vargšiukus" ir "kietiakus" strategijos
   Analize.h       spartos analizė
+  Atmintis.h      konteinerių ir proceso atminties matavimas
   Ivestis.h       vartotojo įvesties funkcijos
   Laikmatis.h     laiko matavimas (std::chrono::steady_clock)
 src/              realizacija (*.cpp) ir main.cpp
@@ -179,3 +185,89 @@ skirstymas į du naujus konteinerius ir rezultatų išvedimas į du naujus failu
 - Šioje versijoje kiekvienas studentas laikomas dviejuose konteineriuose (bendrame ir
   viename iš suskirstytų) – atminties poreikis ir skirstymo strategijos bus nagrinėjami
   v1.0.
+
+### [v1.0](https://github.com/TadaasCirk/PazymiuKnygele/releases/tag/v1.0)
+
+Studentų dalijimo į dvi kategorijas optimizavimas. Lyginamos trys strategijos (v0.2
+realizacija sutampa su 1 strategija, todėl atskirai nenagrinėjama):
+
+| Strategija | Aprašymas | Konteineriai |
+|---|---|---|
+| **1** | Bendras konteineris `studentai` skaidomas į du naujus: `vargsiukai` ir `kietiakai`. Bendras konteineris nekeičiamas – kiekvienas studentas atmintyje laikomas du kartus. | vector, list, deque |
+| **2** | Naudojamas tik vienas naujas konteineris `vargsiukai`: vargšiukas į jį nukopijuojamas ir ištrinamas (`erase`) iš bendro konteinerio; jame lieka tik kietiakai. | vector, list, deque |
+| **3a** | Kaip 2, bet su `std::partition`: kietiakai perstumiami į pradžią, vargšiukų „uodega“ nukopijuojama į `vargsiukai` ir pašalinama vienu `erase`. | vector |
+| **3b** | Kaip 3a, bet su `std::stable_partition` (išlaikoma pradinė tvarka). | vector |
+| **3c** | `std::remove_copy_if` (vargšiukai → `vargsiukai`) + `std::remove_if` / `erase` („erase-remove“ idioma). | vector |
+
+Peržiūrėti ir kiti užduotyje nurodyti algoritmai: `std::find`/`find_if`/`search` skirti
+paieškai, `std::transform` – elementų pertvarkymui, `std::copy`/`std::remove`/`std::remove_copy`
+veikia pagal reikšmę, o ne pagal predikatą, todėl dalijimui tiesiogiai netinka.
+
+Matuojama: nuskaitymas, skirstymas, išvedimas (sekundėmis), konteinerių atmintis iškart po
+skirstymo (įvertinimas: `sizeof(Studentas)` + namų darbų vektorius + `vector` nepanaudota
+talpa / `list` mazgų rodyklės) ir proceso privati atmintis (`GetProcessMemoryInfo`,
+*PrivateUsage*). Testavimo sistema ta pati kaip v0.2 (testo metu laisva ~5,3 GB RAM),
+kiekvienas matavimas kartotas 3 kartus.
+
+#### Skirstymo trukmė (s)
+
+| Įrašų | vector 1 | vector 2 | vector 3a | vector 3b | vector 3c | list 1 | list 2 | deque 1 | deque 2 |
+|------:|------:|------:|------:|------:|------:|------:|------:|------:|------:|
+| 1 000 | 0.0003 | 0.0029 | **0.0001** | **0.0001** | 0.0002 | 0.0002 | **0.0001** | 0.0003 | 0.0017 |
+| 10 000 | 0.0024 | 0.3140 | 0.0007 | 0.0016 | 0.0024 | 0.0023 | **0.0004** | 0.0011 | 0.1147 |
+| 100 000 | 0.0450 | 34.3732 | 0.0067 | 0.0105 | 0.0171 | 0.0136 | **0.0063** | 0.0136 | 10.7232 |
+| 1 000 000 | 0.2734 | – | 0.0607 | 0.0992 | 0.1340 | 0.1124 | **0.0491** | 0.1127 | – |
+| 10 000 000 | 3.0583 | – | 0.6297 | 1.0514 | 1.6277 | 1.2490 | **0.5193** | 1.2566 | – |
+
+„–“ – netestuota: 2 strategija su `vector`/`deque` yra O(n²) (žr. išvadas), todėl testuojama
+tik iki 100 000 įrašų; 1 mln. įrašų truktų ~1 val., 10 mln. – kelias paras.
+
+#### Konteinerių atmintis po skirstymo (MB)
+
+| Įrašų | vector 1 | vector 2 | vector 3a | vector 3b | vector 3c | list 1 | list 2 | deque 1 | deque 2 |
+|------:|------:|------:|------:|------:|------:|------:|------:|------:|------:|
+| 100 000 | 35.5 | 25.1 | 23.0 | 23.0 | 25.1 | 32.0 | **16.0** | 29.0 | **14.5** |
+| 1 000 000 | 313.0 | – | 194.4 | 194.4 | 200.1 | 320.4 | **160.2** | 289.9 | – |
+| 10 000 000 | 3459.5 | – | 2100.3 | 2100.3 | 2226.5 | 3204.3 | **1602.2** | 2899.2 | – |
+
+Proceso privati atmintis (10 mln. įrašų): vector 1 – 3919 MB, vector 3a – 2436 MB,
+list 1 – 3813 MB, list 2 – 1935 MB, deque 1 – 3743 MB.
+
+#### Nuskaitymas ir išvedimas (s)
+
+| Įrašų | Nuskaitymas vector | list | deque | Išvedimas vector | list | deque |
+|------:|------:|------:|------:|------:|------:|------:|
+| 1 000 000 | 1.01 | 0.83 | 0.82 | 0.12 | 0.15 | 0.13 |
+| 10 000 000 | 10.05 | 8.20 | 8.28 | 1.42 | 2.58 | 1.58 |
+
+(1 strategijos rezultatai; nuskaitymas ir išvedimas nuo strategijos nepriklauso.)
+
+#### Išvados
+
+- **Atmintis.** 1 strategija iš tiesų neefektyvi: kiekvienas studentas laikomas du kartus,
+  todėl atminties reikia ~2 kartus daugiau (10 mln. įrašų: `list` 1 – 3,2 GB, `list` 2 –
+  1,6 GB). Tai patvirtina ir proceso atminties matavimas.
+- **2 strategija priklauso nuo konteinerio.** `std::list` elemento trynimas – O(1), todėl
+  `list` + 2 strategija yra ir greičiausias (0,52 s su 10 mln.), ir taupiausias atminties
+  atžvilgiu variantas. `std::vector` ir `std::deque` kiekvienas `erase` iš vidurio
+  perstumia likusius elementus, todėl visas skirstymas tampa O(n²): 100 000 įrašų –
+  34 s (`vector`) ir 11 s (`deque`, kuris stumia trumpesnę pusę) vietoj ~0,01 s.
+- **Algoritmai išgelbsti vektorių (3 strategija).** `std::partition` (3a) perstumia
+  studentus vienu perėjimu – O(n). Su 10 mln. įrašų skirstymas užtrunka 0,63 s: ~5 kartus
+  greičiau nei `vector` + 1 strategija ir ~5 000 kartų greičiau nei naivus `erase`
+  (100 000 įrašų: 0,0067 s vs 34,4 s). `std::stable_partition` (3b) lėtesnis, nes
+  išlaiko tvarką (naudoja papildomą buferį). `remove_copy_if` + `remove_if` (3c) dar
+  lėtesnis – du perėjimai, o `back_inserter` didina `vargsiukai` talpą perskirstymais.
+- **Kodėl `vector` 3a vis tiek naudoja daugiau atminties nei `list` 2:** `erase` nemažina
+  vektoriaus talpos (`capacity`) – atlaisvintos vietos lieka rezervuotos. Jas būtų galima
+  grąžinti `shrink_to_fit()`, bet tai reikalautų dar vieno kopijavimo.
+- **Trijų taisyklės kaina.** `Studentas` turi savo kopijavimo konstruktorių, todėl
+  kompiliatorius nesugeneruoja perkėlimo (move) operacijų – vektoriaus perskirstymai,
+  `partition` ir `remove_if` studentus *kopijuoja*. Dėl to `vector` nuskaitymas ~20 %
+  lėtesnis nei `list`/`deque`. Realizavus penkių taisyklę (move konstruktorių ir
+  priskyrimą), vektoriaus rezultatai dar pagerėtų.
+- **Laisva RAM svarbi.** v0.2 testuose (laisva ~2,5 GB) 10 mln. įrašų nuskaitymas truko
+  ~27–39 s, šiuose (laisva ~5,3 GB) – 8–10 s: anksčiau rezultatus iškraipė puslapių
+  failo (swap) naudojimas.
+- **Rekomendacija:** jei reikia `std::vector` – 3a (`std::partition`); jei konteinerį
+  galima rinktis – `std::list` su 2 strategija.
