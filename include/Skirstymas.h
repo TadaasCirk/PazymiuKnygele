@@ -25,4 +25,21 @@ void skirstytiKopijuojant(const Konteineris& studentai, Konteineris& vargsiukai,
     }
 }
 
+// 2 strategija: naudojamas tik vienas naujas konteineris "vargsiukai".
+//   Vargsiukas nukopijuojamas i "vargsiukai" ir istrinamas is bendro konteinerio, todel
+//   bendrame konteineryje lieka tik kietiakai. std::vector ir std::deque atveju kiekvienas
+//   trynimas is vidurio perstumia likusius elementus - O(n^2) sudetingumas.
+template <class Konteineris>
+void skirstytiTrinant(Konteineris& studentai, Konteineris& vargsiukai,
+                      Metodas metodas = Metodas::Vidurkis) {
+    for (auto it = studentai.begin(); it != studentai.end();) {
+        if (yraVargsiukas(*it, metodas)) {
+            vargsiukai.push_back(*it);
+            it = studentai.erase(it);
+        } else {
+            ++it;
+        }
+    }
+}
+
 #endif

@@ -6,6 +6,7 @@
 #include <iostream>
 #include <list>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 #include "Atmintis.h"
@@ -37,17 +38,31 @@ struct Strategija {
     int numeris;
     const char* pavadinimas;
     void (*skirstyti)(Konteineris& studentai, Konteineris& vargsiukai, Konteineris& kietiakai);
+    std::size_t maxKiekis;  // didziausias testuojamas irasu kiekis (0 - neribojama)
 };
+
+// O(n^2) strategijos testuojamos tik iki tiek irasu (kitaip testas truktu valandas)
+constexpr std::size_t KVADRATINES_RIBA = 100'000;
 
 template <class Konteineris>
 void strategija1(Konteineris& studentai, Konteineris& vargsiukai, Konteineris& kietiakai) {
     skirstytiKopijuojant(studentai, vargsiukai, kietiakai);
 }
 
+// Po 2 ir 3 strategiju kietiakai lieka bendrame konteineryje; swap() - O(1), jis tik
+// perduoda konteinerio turini "kietiakai" kintamajam, kad isvedimas butu vienodas.
+template <class Konteineris>
+void strategija2(Konteineris& studentai, Konteineris& vargsiukai, Konteineris& kietiakai) {
+    skirstytiTrinant(studentai, vargsiukai);
+    kietiakai.swap(studentai);
+}
+
 // Strategijos, taikomos konkreciam konteinerio tipui
 template <class Konteineris>
 std::vector<Strategija<Konteineris>> strategijos() {
-    return {{1, "1", strategija1<Konteineris>}};
+    constexpr bool sarasas = std::is_same_v<Konteineris, std::list<Studentas>>;
+    return {{1, "1", strategija1<Konteineris>, 0},
+            {2, "2", strategija2<Konteineris>, sarasas ? 0 : KVADRATINES_RIBA}};
 }
 
 // Vieno konteinerio ir strategijos testas (vidurkis per kartus)
@@ -101,6 +116,12 @@ void testuotiKonteineri(std::vector<Rezultatas>& rezultatai, std::size_t kiekis,
                         const char* pavadinimas, int strategija, int kartai, double kurimas) {
     for (const auto& s : strategijos<Konteineris>()) {
         if (strategija != 0 && s.numeris != strategija) continue;
+        if (s.maxKiekis != 0 && kiekis > s.maxKiekis) {
+            std::cout << std::left << std::setw(7) << pavadinimas << std::setw(5)
+                      << s.pavadinimas << "praleista: O(n^2) trynimas, testuojama tik iki "
+                      << s.maxKiekis << " irasu\n";
+            continue;
+        }
         rezultatai.push_back(testuoti<Konteineris>(kiekis, pavadinimas, s, kartai));
         rezultatai.back().kurimas = kurimas;
     }
@@ -135,8 +156,11 @@ void spartosAnalize() {
     int konteineris = ivestiSkaiciu(
         "Konteineris: 1 - std::vector, 2 - std::list, 3 - std::deque, 4 - visi trys: ", 1, 4);
     std::cout << "Skirstymo strategija:\n"
-                 "  1 - du nauji konteineriai (bendras konteineris nekeiciamas)\n";
-    int strategija = ivestiSkaiciu("Pasirinkimas: ", 1, 1);
+                 "  1 - du nauji konteineriai (bendras konteineris nekeiciamas)\n"
+                 "  2 - vienas naujas konteineris, vargsiukai trinami is bendro\n"
+                 "  3 - visos strategijos\n";
+    int strategija = ivestiSkaiciu("Pasirinkimas: ", 1, 3);
+    if (strategija == 3) strategija = 0;  // 0 - visos
     bool generuoti = klaustiTaipNe(
         "Generuoti failus is naujo (neegzistuojantys bus sukurti bet kuriuo atveju)?");
     int kartai = ivestiSkaiciu("Kiek kartu kartoti kiekviena testa (rezultatas - vidurkis)? ", 1, 10);
